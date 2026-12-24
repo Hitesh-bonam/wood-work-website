@@ -68,6 +68,16 @@
     return pick[0];
   };
 
+  /* The small version fills the same space as the sharp one that follows, so the photo never jumps in size.
+     It is never shown bigger than the photo really is. */
+  const fitBox = (img, p) => {
+    const sized = p.w > 0 && p.h > 0;
+    img.style.width = sized ? '100%' : '';
+    img.style.height = sized ? '100%' : '';
+    img.style.maxWidth = sized ? `min(100%, ${p.w}px)` : '';
+    img.style.maxHeight = sized ? `min(100%, ${p.h}px)` : '';
+  };
+
   const canDialog = typeof HTMLDialogElement === 'function' && typeof HTMLDialogElement.prototype.showModal === 'function';
 
   /* Stops the click that follows a swipe or a long press. */
@@ -249,6 +259,7 @@
       if (!p) return;
       const token = ++state.token;
       img.alt = p.alt || p.c || tr('Photo');
+      fitBox(img, p);
       img.src = p.s || p.l;
       const n2 = state.list.length;
       // The photos next to this one start loading only once this one is sharp, so it isn't slowed down.
@@ -365,7 +376,10 @@
     const tile = e.target.closest('a[data-proj]');
     if (tile) {
       e.preventDefault();
-      const quick = { s: tile.dataset.s, l: tile.dataset.l, c: tile.dataset.c, ch: tile.dataset.ch, alt: (tile.getAttribute('aria-label') || '').replace(/^Open photo: /, '') };
+      // The small photo shows at once; the size that fits this screen comes with the list, so a phone never
+      // downloads the biggest file for nothing.
+      const pic = $('img', tile);
+      const quick = { s: tile.dataset.s, c: tile.dataset.c, ch: tile.dataset.ch, alt: pic ? pic.alt : '', w: pic ? Number(pic.getAttribute('width')) : 0, h: pic ? Number(pic.getAttribute('height')) : 0 };
       const wanted = Number(tile.dataset.i) || 0;
       const quickList = [quick];
       viewer.open(quickList, 0, { name: tile.dataset.title || '', opener: tile, link: { href: tile.getAttribute('href'), text: tr('See the full project') } });
@@ -373,7 +387,10 @@
         .then((list) => {
           if (Array.isArray(list) && list.length && viewer.isOpen() && viewer.current() === quickList) viewer.replaceList(list, Math.min(wanted, list.length - 1));
         })
-        .catch(() => {});
+        .catch(() => {
+          // No list (a lost connection): this one photo still gets its sharp version.
+          if (viewer.isOpen() && viewer.current() === quickList) viewer.replaceList([{ ...quick, l: tile.dataset.l }], 0);
+        });
       return;
     }
     const pageTile = e.target.closest('a[data-lb]');
@@ -411,6 +428,7 @@
     let paused = false;
     let held = false;
     let holdTimer = 0;
+    let pressedAt = 0;
     let raf = 0;
     let last = 0;
     let token = 0;
@@ -443,6 +461,7 @@
       const p = list[i];
       const t = ++token;
       img.alt = p.alt || p.c || '';
+      fitBox(img, p);
       img.src = p.s || p.l;
       chapter.textContent = p.ch || '';
       caption.textContent = p.c || '';
@@ -524,15 +543,17 @@
     stage.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       clearTimeout(holdTimer);
+      pressedAt = e.timeStamp;
       holdTimer = setTimeout(() => {
         held = true;
       }, 280);
     });
-    const release = () => {
+    const release = (e) => {
       clearTimeout(holdTimer);
       if (held) {
         held = false;
-        blockNextClick();
+        // Measured by the finger, not by the timer: on a slow phone a quick tap still counts as a tap.
+        if (e.timeStamp - pressedAt >= 280) blockNextClick();
       }
     };
     // Released anywhere (even outside the photo) ends the pause, so the story can never get stuck.
@@ -591,7 +612,9 @@
         pending = { x: e.clientX, y: e.clientY, id: e.pointerId };
       }
     });
-    frame.addEventListener('pointermove', (e) => {
+    // Followed on the whole page, so a drag past the photo's edge reaches the very end.
+    window.addEventListener('pointermove', (e) => {
+      if (!pending && !dragging) return;
       if (pending && e.pointerId === pending.id) {
         const dx = Math.abs(e.clientX - pending.x);
         const dy = Math.abs(e.clientY - pending.y);
@@ -660,7 +683,7 @@
       });
       if (none) none.hidden = shown > 0;
       const count = $('[data-count]');
-      if (count && count.dataset.of) count.textContent = count.dataset.of.replace('{n}', String(shown));
+      if (count && count.dataset.of) count.textContent = shown === 1 ? count.dataset.one : count.dataset.of.replace('{n}', String(shown));
     });
   }
 
@@ -814,8 +837,10 @@
       const step = n < 10000 ? 100 : 1000;
       return Math.max(step, Math.round(n / step) * step);
     };
-    const showError = (on) => {
+    const tooSmall = err.textContent;
+    const showError = (on, words = tooSmall) => {
       err.hidden = !on;
+      err.textContent = words;
       if (on) qty.setAttribute('aria-invalid', 'true');
       else qty.removeAttribute('aria-invalid');
     };
@@ -826,16 +851,19 @@
         if (premium.disabled && premium.checked && standard) standard.checked = true;
       }
       const usePremium = Boolean(premium && premium.checked && service.prem != null);
-      label.textContent = tr('How many {unit}?', { unit: service.unit });
+      label.textContent = service.ask;
+      qty.placeholder = service.eg;
       const raw = qty.value.trim();
       const amount = Number(raw);
-      let text = tr('Enter a size to see an estimate');
+      let text = service.start;
       let ok = false;
       if (qty.validity && qty.validity.badInput) {
         showError(true);
       } else if (raw === '') {
         showError(false);
-      } else if (!(amount > 0) || amount > 1000000) {
+      } else if (amount > 1000000) {
+        showError(true, err.dataset.big);
+      } else if (!(amount > 0)) {
         showError(true);
       } else {
         showError(false);
@@ -848,8 +876,8 @@
       if (wa && form.dataset.waBase) {
         const name = form.dataset.name || '';
         const message = ok
-          ? `Hi ${name}, I used the estimator on your website: ${service.name}, ${amount} ${service.unit}, ${radios.length ? `${usePremium ? 'premium' : 'standard'} finish, ` : ''}about ${text}. Can you visit and give me a quote?`
-          : `Hi ${name}, I'd like an estimate for ${service.name.toLowerCase()} for my home.`;
+          ? `Hi ${name}, I used the estimator on your website: ${service.name}, ${amount} ${amount === 1 ? service.unit : service.units}, ${radios.length ? `${usePremium ? 'premium' : 'standard'} finish, ` : ''}about ${text}. Can you visit and give me a quote?`
+          : `Hi ${name}, I'd like an estimate for ${/^\p{Lu}\p{Ll}/u.test(service.name) ? service.name.charAt(0).toLowerCase() + service.name.slice(1) : service.name} for my home.`;
         wa.href = form.dataset.waBase + encodeURIComponent(message);
       }
     };
@@ -859,6 +887,8 @@
       e.preventDefault();
       update();
     });
+    // After Back, browsers put the typed numbers back once the page is ready: show their estimate again.
+    window.addEventListener('pageshow', update);
     update();
   }
 })();

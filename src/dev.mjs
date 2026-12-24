@@ -27,8 +27,9 @@ function broadcast(event, data = '') {
 }
 
 // Runs only in the preview: refreshes the page after each rebuild and lists notes about your files.
-const RELOAD_JS = `(() => {
+const reloadJs = () => `(() => {
   const source = new EventSource('/__dev/events');
+  source.addEventListener('version', (e) => { if (Number(e.data) > ${version}) location.reload(); });
   source.addEventListener('reload', () => location.reload());
   source.addEventListener('problem', (e) => {
     let box = document.querySelector('.dev-error');
@@ -47,13 +48,15 @@ const RELOAD_JS = `(() => {
   }).catch(() => {});
 })();`;
 let notes = [];
+/** Goes up with every rebuild, so a page that opened just before one finished still refreshes. */
+let version = 0;
 
 const server = createStaticServer({
   dir: out,
   routes: {
     '/__dev/reload.js': (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(RELOAD_JS);
+      res.end(reloadJs());
     },
     '/__dev/notes': (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -61,7 +64,7 @@ const server = createStaticServer({
     },
     '/__dev/events': (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-      res.write('retry: 1000\n\n');
+      res.write(`retry: 1000\n\nevent: version\ndata: ${version}\n\n`);
       clients.add(res);
       req.on('close', () => clients.delete(res));
     },
@@ -109,6 +112,7 @@ async function rebuild() {
     // Said once, not after every change.
     if (size.warning && size.warning !== shownSizeWarning) log(`  ! ${size.warning}`);
     shownSizeWarning = size.warning;
+    version++;
     broadcast('reload');
     clearTimeout(settleTimer);
     if (result.deferred) settleTimer = setTimeout(rebuild, 2500);
@@ -156,9 +160,10 @@ function watchFolder(dir) {
 }
 
 port = await listen(server, wantedPort);
-await rebuild();
+// Watching starts before the first build, so a photo added while the preview is still starting is not missed.
 watchFolder(path.join(root, PROJECTS_DIR));
 watchFolder(path.join(root, 'site'));
+await rebuild();
 if (root === projectRoot) {
   fs.watch(path.join(projectRoot, 'src'), { recursive: true }, scheduleRebuild);
 }

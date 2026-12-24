@@ -27,3 +27,4 @@ Good to know:
     the website shows them as a slider you can drag to compare.
   - Folders whose names start with _ are ignored.
   - project-1 to project-4 are SAMPLES with drawn pictures. Delete them once your real projects are in.
+    The pictures in site/materials and site/team are samples too: put your own photos there, or delete them.

@@ -31,7 +31,7 @@ export async function checkSite(dir, base = '/') {
     const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     const urls = [];
     for (const m of html.matchAll(/\s(?:href|src|data-json|data-s|data-l|data-next)="([^"]*)"/g)) urls.push(m[1]);
-    for (const m of html.matchAll(/\ssrcset="([^"]*)"/g)) {
+    for (const m of html.matchAll(/\s(?:data-)?srcset="([^"]*)"/g)) {
       for (const part of m[1].split(',')) urls.push(part.trim().split(/\s+/)[0]);
     }
     for (const raw of urls) {

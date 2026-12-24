@@ -69,14 +69,15 @@ main:focus { outline: none; }
 .skip {
   position: absolute;
   left: 8px;
-  top: -60px;
+  top: 8px;
+  transform: translateY(calc(-100% - 16px));
   z-index: 100;
   background: var(--ink);
   color: #fff;
   padding: 10px 16px;
   border-radius: 8px;
 }
-.skip:focus { top: 8px; }
+.skip:focus { transform: none; }
 
 .wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--pad-right) 0 var(--pad-left); }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -132,7 +133,7 @@ main:focus { outline: none; }
   padding-top: env(safe-area-inset-top, 0px);
 }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .top { background: rgba(250, 247, 242, 0.86); -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px); }
+  .top { background: rgba(250, 247, 242, 0.95); -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px); }
 }
 .top-in {
   display: flex;
@@ -152,7 +153,7 @@ main:focus { outline: none; }
   text-decoration: none;
   font-family: var(--serif);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: min(1rem, 19px);
 }
 /* A wide logo never takes the business name's room. */
 .brand img { height: 28px; width: auto; max-width: 64px; object-fit: contain; object-position: left center; flex: none; }
@@ -168,11 +169,11 @@ main:focus { outline: none; }
 }
 /* Menu items, buttons in rows and labels keep whole words; only the business name gives way. */
 .nav-desk { display: none; flex: none; gap: 4px; margin-left: 18px; }
-.nav-desk a { padding: 8px 14px; border-radius: 999px; color: var(--ink-2); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.nav-desk a { padding: 8px 14px; border-radius: 999px; color: var(--ink-2); font-weight: 600; font-size: min(1rem, 18px); text-decoration: none; white-space: nowrap; }
 .nav-desk a:hover { background: var(--wood-50); }
 .nav-desk a[aria-current="page"] { color: var(--wood-dark); background: var(--wood-50); }
 .top-act { display: flex; gap: 8px; margin-left: auto; flex: none; }
-.top-act .btn { min-height: 40px; }
+.top-act .btn { min-height: 40px; font-size: min(0.95rem, 18px); }
 .top-act .btn.icon { width: 40px; }
 .top-wa { padding: 0 12px; }
 .top-wa .lbl { display: none; }
@@ -200,7 +201,7 @@ main:focus { outline: none; }
   height: var(--tab-h);
   color: var(--ink-3);
   text-decoration: none;
-  font-size: 0.75rem;
+  font-size: min(0.75rem, 14px);
   font-weight: 600;
 }
 .tabbar .i { width: 22px; height: 22px; }
@@ -232,8 +233,9 @@ main:focus { outline: none; }
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  margin: 0 calc(-1 * var(--pad-right)) 8px calc(-1 * var(--pad-left));
-  padding: 2px var(--pad-right) 10px var(--pad-left);
+  /* Room above the buttons, so their keyboard focus ring is never cut off. */
+  margin: -6px calc(-1 * var(--pad-right)) 8px calc(-1 * var(--pad-left));
+  padding: 8px var(--pad-right) 10px var(--pad-left);
   scrollbar-width: none;
 }
 .filters::-webkit-scrollbar { display: none; }
@@ -386,12 +388,13 @@ main:focus { outline: none; }
 .video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius); overflow: hidden; background: #000; max-width: 900px; }
 .video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
-.review { margin: 0; padding: 20px; border-left: 4px solid var(--wood); border-radius: 0; background: var(--surface); font-family: var(--serif); font-size: 1.15rem; max-width: 760px; }
+.review { margin: 14px 0 0; padding: 20px; border-left: 4px solid var(--wood); border-radius: 0; background: var(--surface); font-family: var(--serif); font-size: 1.15rem; max-width: 760px; }
 .review footer { margin-top: 10px; font-family: var(--font); font-size: 0.92rem; color: var(--ink-2); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 16px 0; }
 .card h2 { font-size: 1.3rem; margin-bottom: 10px; }
-.price-card { max-width: 760px; margin-top: 0; }
+.price-card { max-width: 760px; margin-top: 14px; }
+.chap h2 + .video, .chap h2 + p:not(.chap-sub) { margin-top: 14px; }
 .note { color: var(--ink-2); font-size: 0.9rem; margin-top: 10px; }
 .price-card .btn-row { margin-top: 16px; }
 .price-total { display: flex; justify-content: space-between; gap: 12px; font-size: 1.2rem; }
@@ -592,7 +595,8 @@ dialog.viewer::backdrop { background: #111; }
 
 /* ---------- Premium studio ---------- */
 
-/* Text logo: monogram and name */
+/* Text logo: monogram and name. The header and the bottom menu have a fixed height, so with a very large
+   text setting on the phone their words grow only as far as there is room (the page itself grows fully). */
 .mono {
   flex: none;
   display: grid;
@@ -602,14 +606,16 @@ dialog.viewer::backdrop { background: #111; }
   border-radius: 10px;
   background: var(--night);
   color: #f1e2c8;
-  font: 700 0.98rem/1 var(--serif);
+  font: 700 15.5px/1 var(--serif);
+  white-space: nowrap;
   letter-spacing: 0.05em;
+  overflow: hidden;
   box-shadow: inset 0 0 0 1.5px rgba(196, 154, 90, 0.8), inset 0 0 0 4px var(--night);
 }
 .brand-txt .bn, .brand-txt .bs { display: block; }
-.bn { font-family: var(--serif); font-weight: 700; font-size: 1.08rem; letter-spacing: 0.01em; color: var(--ink); }
-.bs { margin-top: 2px; font: 600 0.62rem/1.2 var(--font); letter-spacing: 0.34em; text-transform: uppercase; color: var(--wood); }
-.lang { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 999px; color: var(--ink-2); font-weight: 600; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+.bn { font-family: var(--serif); font-weight: 700; font-size: min(1.08rem, 20px); letter-spacing: 0.01em; color: var(--ink); }
+.bs { margin-top: 2px; font: 600 min(0.62rem, 11.5px)/1.2 var(--font); letter-spacing: 0.34em; text-transform: uppercase; color: var(--wood); }
+.lang { display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 999px; color: var(--ink-2); font-weight: 600; font-size: min(0.9rem, 17px); text-decoration: none; white-space: nowrap; }
 .lang:hover { background: var(--wood-50); color: var(--wood-dark); }
 
 /* Buttons: deep walnut, with a soft lift on hover */
@@ -695,7 +701,8 @@ body:has(.cta-band) .foot { margin-top: 0; }
 .js-reveal .reveal.shown { transform: none; }
 
 /* Bigger tap areas for small links, without moving anything */
-.foot-contact a, .pj-title a, .crumb a, .back-all a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+.foot-contact a, .pj-title a, .crumb a, .back-all a { padding: 10px 0; margin: -10px 0; }
+.pj-title a { display: inline-block; }
 
 /* Hover feedback */
 .chap-in a:hover { border-color: var(--wood); color: var(--wood-dark); }
@@ -712,27 +719,27 @@ body:has(.cta-band) .foot { margin-top: 0; }
   .steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px; }
   .step { flex-direction: column; }
   .hero.has-media { padding-bottom: 56px; }
-  .mono { width: 42px; height: 42px; font-size: 1.05rem; }
-  .bn { font-size: 1.2rem; }
+  .mono { width: 42px; height: 42px; font-size: 17px; }
+  .bn { font-size: min(1.2rem, 22px); }
 }
 .l-short { display: none; }
 /* Below laptop size the language button shows just "తె" / "EN", leaving room for the business name. */
 @media (max-width: 1023px) {
-  .lang { position: relative; min-width: 34px; justify-content: center; padding: 0 6px; font-size: 0.9rem; }
+  .lang { position: relative; min-width: 34px; justify-content: center; padding: 0 6px; }
   /* The full name stays for screen readers; the eye sees the short one. */
   .l-long { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .l-short { display: inline; }
   /* Telugu menu words are longer, so they sit a little closer together. */
-  .lang-te .nav-desk a { padding-left: 7px; padding-right: 7px; font-size: 0.88rem; }
+  .lang-te .nav-desk a { padding-left: 7px; padding-right: 7px; font-size: min(0.88rem, 16px); }
 }
 @media (max-width: 479px) {
-  .lang-te .tabbar a { font-size: 0.72rem; }
+  .lang-te .tabbar a { font-size: min(0.72rem, 12.5px); }
   .top-in { gap: 8px; }
 }
 
 /* Very small phones */
 @media (max-width: 400px) {
-  .mono { width: 34px; height: 34px; font-size: 0.9rem; }
+  .mono { width: 34px; height: 34px; font-size: 14.5px; }
   .brand { gap: 8px; }
   .card { padding: 16px 12px; }
   th, td { padding-left: 4px; padding-right: 4px; }
@@ -777,7 +784,7 @@ body:has(.cta-band) .foot { margin-top: 0; }
   .pricing > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
-  .brand { font-size: 1.15rem; }
+  .brand { font-size: min(1.15rem, 22px); }
   .brand img { height: 34px; max-width: 160px; }
   .top-wa .lbl { display: inline; }
   .nav-desk { margin-left: 18px; gap: 4px; }

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { loadContent, parseRate } from '../../src/content.mjs';
+import { unitWords } from '../../src/pages.mjs';
 import { makeFixture, writeText, writePhoto } from '../helpers/fixture.mjs';
 
 let root;
@@ -282,4 +283,28 @@ test('before and after photos pair by name even when only the number in front di
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('a Total that is not what the price list adds up to is pointed out', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ww-total-'));
+  try {
+    const list = 'Price:\nKitchen = 1,00,000\nPainting = 45,000\n';
+    for (const [n, total] of [[1, 'Total = 3,00,000\n'], [2, 'Total = 1,45,000\n'], [3, '']]) {
+      await writeText(dir, `images/project-${n}/info.txt`, list + total);
+      await writePhoto(dir, `images/project-${n}/after/a.jpg`);
+    }
+    const notes = [];
+    await loadContent(dir, (w) => notes.push(w));
+    const about = notes.filter((w) => w.includes('adds up to'));
+    assert.equal(about.length, 1);
+    assert.match(about[0], /project-1\/info\.txt.*3,00,000.*1,45,000/);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('the estimator asks in natural words for every kind of unit', () => {
+  const units = ['bed', 'unit', 'sq ft', 'sqft', 'running foot', 'box', 'metre', 'balcony', 'beds'];
+  assert.deepEqual(units.map((u) => unitWords(u).units), ['beds', 'units', 'sq ft', 'sqft', 'running feet', 'boxes', 'metres', 'balconies', 'beds']);
+  assert.deepEqual(units.filter((u) => unitWords(u).counted), ['bed', 'unit', 'box', 'balcony', 'beds']);
 });

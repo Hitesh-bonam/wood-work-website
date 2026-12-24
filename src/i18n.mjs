@@ -47,7 +47,24 @@ const TE = {
   'See our work': 'మా పనులు చూడండి',
   'Interiors across {city}': '{city} అంతటా ఇంటీరియర్స్',
 
+  'Serving {areas}': 'సేవలందించే ప్రాంతాలు: {areas}',
+  'Woodwork, painting and repairs by {name}': '{name}: వుడ్‌వర్క్, పెయింటింగ్, రిపేర్లు',
+  // Kinds of project (the buttons above the gallery); any other type is shown as typed
+  'Full home': 'పూర్తి ఇల్లు',
+  Kitchen: 'కిచెన్',
+  Kitchens: 'కిచెన్లు',
+  Wardrobe: 'వార్డ్‌రోబ్',
+  Wardrobes: 'వార్డ్‌రోబ్‌లు',
+  'False ceiling': 'ఫాల్స్ సీలింగ్',
+  'False ceilings': 'ఫాల్స్ సీలింగ్‌లు',
+  Cladding: 'క్లాడింగ్',
+  Glass: 'గ్లాస్ పనులు',
+  Doors: 'తలుపులు',
+  'Tv units': 'టీవీ యూనిట్లు',
+
   // Projects
+  '{what} in {area}': '{area}లో {what}',
+  '{photos}, before and after': '{photos}, ముందు & తర్వాత',
   'Project {n}': 'ప్రాజెక్ట్ {n}',
   project: 'ప్రాజెక్ట్',
   'All projects': 'అన్ని ప్రాజెక్టులు',
@@ -104,6 +121,11 @@ const TE = {
 
   // Pricing
   'Clear rates, an estimate in seconds, and what our past projects really cost.': 'స్పష్టమైన ధరలు, క్షణాల్లో అంచనా, మా గత ప్రాజెక్టుల అసలు ఖర్చు.',
+  'Clear rates and an estimate in seconds.': 'స్పష్టమైన ధరలు, క్షణాల్లో అంచనా.',
+  'Rates and a quick cost estimate for woodwork, false ceilings and painting from {name}': '{name}: వుడ్‌వర్క్, ఫాల్స్ సీలింగ్, పెయింటింగ్ ధరలు, ఖర్చు అంచనా',
+  'Quoted after a free visit': 'ఉచిత విజిట్ తర్వాత ధర చెప్తాం',
+  beds: 'బెడ్‌లు',
+  units: 'యూనిట్లు',
   'Our rates': 'మా ధరలు',
   'Rates as of {d}.': '{d} నాటి ధరలు.',
   Service: 'సేవ',
@@ -115,8 +137,11 @@ const TE = {
   Finish: 'ఫినిష్',
   'How many {unit}?': 'ఎన్ని {unit}?',
   'For example 60': 'ఉదాహరణకు 60',
+  'For example 2': 'ఉదాహరణకు 2',
+  'Enter how many to see an estimate': 'అంచనా కోసం ఎన్ని కావాలో ఇవ్వండి',
   'Not sure? A rough guess is fine. We measure on the site visit.': 'ఖచ్చితంగా తెలియదా? సుమారుగా చెప్పినా చాలు. సైట్ విజిట్‌లో మేము కొలుస్తాం.',
   'Enter a number above 0.': '0 కంటే ఎక్కువ సంఖ్య ఇవ్వండి.',
+  'That number looks too big. Please check it.': 'ఈ సంఖ్య చాలా పెద్దగా ఉంది. ఒకసారి చూడండి.',
   'Approximate cost': 'సుమారు ఖర్చు',
   'Enter a size to see an estimate': 'అంచనా కోసం సైజు ఇవ్వండి',
   'Final price after a site visit.': 'సైట్ విజిట్ తర్వాత తుది ధర.',
@@ -129,6 +154,8 @@ const TE = {
   // Materials, contact, 404
   'Materials we use': 'మేము వాడే మెటీరియల్స్',
   'The boards, finishes and fittings that go into our work. Ask us about grades and options.': 'మా పనిలో వాడే బోర్డులు, ఫినిష్‌లు, ఫిట్టింగ్‌లు. గ్రేడ్‌లు, ఆప్షన్ల గురించి అడగండి.',
+  'The materials {name} uses: boards, finishes and fittings.': '{name} వాడే మెటీరియల్స్: బోర్డులు, ఫినిష్‌లు, ఫిట్టింగ్‌లు.',
+  'Call or WhatsApp {name}': '{name}కి కాల్ లేదా వాట్సాప్ చేయండి',
   'Contact us': 'మమ్మల్ని సంప్రదించండి',
   "Tell us about your home. We'll reply with a quote.": 'మీ ఇంటి గురించి చెప్పండి. కొటేషన్‌తో సమాధానం ఇస్తాం.',
   'Working hours': 'పని వేళలు',
@@ -157,7 +184,7 @@ const TE = {
 };
 
 /** Words the page script (app.js) needs, sent along with each Telugu page. */
-export const SCRIPT_WORDS = ['Photo viewer', 'Close', 'Previous photo', 'Next photo', 'Photo', 'See the full project', 'Project story', 'Play', 'Pause', 'Close story', 'Get a quote on WhatsApp', 'Call us', 'See the price', 'Next: {x}', 'project', 'Like this project?', 'Watch again', 'How many {unit}?', 'Enter a size to see an estimate', 'Enter a number above 0.'];
+export const SCRIPT_WORDS = ['Photo viewer', 'Close', 'Previous photo', 'Next photo', 'Photo', 'See the full project', 'Project story', 'Play', 'Pause', 'Close story', 'Get a quote on WhatsApp', 'Call us', 'See the price', 'Next: {x}', 'project', 'Like this project?', 'Watch again'];
 
 /** t('Call {phone}', { phone }) in the page's language; unknown words stay English. */
 export function translator(lang) {
