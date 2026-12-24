@@ -100,10 +100,15 @@ test('a link straight to the price shows the price, below the menus', async ({ p
 });
 
 test('with very large phone text the logo, menus and pages stay whole', async ({ page }) => {
-  for (const path of ['', 'te/', 'te/pricing/', 'contact/']) {
+  const { width, height } = page.viewportSize();
+  // Also the narrowest tablet, and letters wider than this computer's: every phone and tablet has its own fonts.
+  const widths = width >= 600 && width < 1024 ? [width, 768] : [width];
+  const wide = '*{font-family:Verdana,"DejaVu Sans","Nirmala UI",sans-serif!important}';
+  for (const w of widths) for (const font of ['', wide]) for (const path of ['', 'te/', 'te/pricing/', 'contact/']) {
+    await page.setViewportSize({ width: w, height });
     await page.goto(REAL + path);
-    await page.addStyleTag({ content: 'html{font-size:200%}' });
-    await expectNoSidewaysScroll(page);
+    await page.addStyleTag({ content: `html{font-size:200%}${font}` });
+    if (!font) await expectNoSidewaysScroll(page);
     const cut = await page.evaluate(() => {
       const spills = [...document.querySelectorAll('.tabbar a, .top .mono, .top .bn, .top .bs')].filter((el) => {
         if (!el.getClientRects().length) return false;
@@ -120,6 +125,6 @@ test('with very large phone text the logo, menus and pages stay whole', async ({
       if (document.querySelector('.skip').getBoundingClientRect().bottom > 0) spills.push('skip link shows');
       return spills;
     });
-    expect(cut, path).toEqual([]);
+    expect(cut, `${w}px ${font ? 'wide letters ' : ''}/${path}`).toEqual([]);
   }
 });
