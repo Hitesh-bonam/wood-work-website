@@ -13,8 +13,11 @@ WhatsApp: 91 99124 46611
 Email: hitesh.bonam@gmail.com
 
 City: Hyderabad
+City Telugu: హైదరాబాద్
 Areas: All of Hyderabad
+Areas Telugu: హైదరాబాద్ మొత్తం
 Hours: Open all 7 days
+Hours Telugu: వారంలో 7 రోజులూ పని చేస్తాం
 # Paste a Google Maps link, or just write your address.
 Map:
 

@@ -67,6 +67,9 @@ const BUSINESS_FIELDS = {
   taglineTe: ['tagline telugu', 'telugu tagline'],
   aboutTe: ['about telugu', 'telugu about'],
   warrantyTe: ['warranty telugu', 'telugu warranty'],
+  addressTe: ['city telugu', 'telugu city', 'address telugu', 'telugu address'],
+  areasTe: ['areas telugu', 'telugu areas'],
+  hoursTe: ['hours telugu', 'telugu hours'],
   googleVerification: ['google verification', 'google site verification'],
 };
 
@@ -202,7 +205,9 @@ function readPrice(parsed, info, where, warn) {
     if (amount == null) warn(`${where}: couldn't read the price "${value}". Write it like   Price: 480000`);
     else if (total == null) total = amount;
   }
-  if (total == null && items.length) total = items.reduce((sum, item) => sum + item.amount, 0);
+  const sum = items.reduce((all, item) => all + item.amount, 0);
+  if (total == null && items.length) total = sum;
+  else if (items.length && total !== sum) warn(`${where}: the Total (${total.toLocaleString('en-IN')}) isn't what the price list adds up to (${sum.toLocaleString('en-IN')}). Customers see both, so check the numbers, or remove the Total line to have it added up for you.`);
   return total == null ? null : { items, total, note: info.priceNote || '' };
 }
 
@@ -511,6 +516,8 @@ async function loadBusiness(root, warn) {
     return `https://www.${site}.com/${v.replace(/^@/, '')}`;
   };
 
+  const list = (value) => (value || '').split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+
   return {
     name: b.name || 'Your business name',
     tagline: b.tagline || '',
@@ -519,7 +526,7 @@ async function loadBusiness(root, warn) {
     wa,
     email,
     address: b.address || '',
-    areas: (b.areas || '').split(/[,;|]+/).map((s) => s.trim()).filter(Boolean),
+    areas: list(b.areas),
     hours: b.hours || '',
     years: b.years || '',
     homes: b.homes || '',
@@ -534,6 +541,9 @@ async function loadBusiness(root, warn) {
     taglineTe: b.taglineTe || '',
     aboutTe: b.aboutTe || '',
     warrantyTe: b.warrantyTe || '',
+    addressTe: b.addressTe || '',
+    areasTe: list(b.areasTe),
+    hoursTe: b.hoursTe || '',
     googleVerification: String(b.googleVerification || '').replace(/^.*content="([^"]+)".*$/, '$1').trim(),
   };
 }

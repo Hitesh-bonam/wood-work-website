@@ -114,8 +114,8 @@ Telugu page shows the English words instead.
 | How we work | `process.txt` (`Step = one or two sentences`) | `process-telugu.txt` |
 | Questions | `faq.txt` (`Q:` question, then `A:` answer) | `faq-telugu.txt` |
 
-In `business.txt`, `Tagline Telugu`, `About Telugu` and `Warranty Telugu` are the Telugu versions of
-those lines. `Parent company` shows as "A … company" under the name (leave it empty to hide it).
+In `business.txt`, `Tagline Telugu`, `About Telugu`, `Warranty Telugu`, `City Telugu`, `Areas Telugu` and
+`Hours Telugu` are the Telugu versions of those lines. `Parent company` shows as "A … company" under the name (leave it empty to hide it).
 Everything else on the site (menus, buttons) is translated already. The Telugu website is at the
 same address with `/te/` added; the తెలుగు / EN button at the top switches between them.
 

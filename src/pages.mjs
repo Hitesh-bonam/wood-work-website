@@ -52,6 +52,22 @@ const TILE_SIZES = '(min-width: 1180px) 190px, (min-width: 1024px) 16vw, (min-wi
 const BA_SIZES = '(min-width: 960px) 900px, 100vw';
 const NAV_SHORT = { 'before-after': 'Compare', team: 'Team', quality: 'Quality', materials: 'Materials' };
 
+/**
+ * What the estimator asks for each rate: things that are counted ("bed" → "How many beds?") or measured
+ * ("sq ft" stays as it is: short forms have no plural).
+ */
+export function unitWords(unit) {
+  const [, start, word] = String(unit).match(/^(.*?)([a-z]*)$/i);
+  const w = word.toLowerCase();
+  if (w === 'foot') return { units: `${start}feet`, counted: false };
+  if (/^(inch|met(er|re))$/.test(w)) return { units: `${unit}${w === 'inch' ? 'es' : 's'}`, counted: false };
+  if (!/[aeiou]/.test(w) || w === 'feet') return { units: unit, counted: false };
+  if (/[^s]s$/.test(w)) return { units: unit, counted: true };
+  if (/(s|x|ch|sh)$/.test(w)) return { units: `${unit}es`, counted: true };
+  if (/[^aeiou]y$/.test(w)) return { units: `${String(unit).slice(0, -1)}ies`, counted: true };
+  return { units: `${unit}s`, counted: true };
+}
+
 function helpers(ctx, lang) {
   const b = ctx.business;
   const t = translator(lang);
@@ -101,6 +117,15 @@ function helpers(ctx, lang) {
     alt,
     tagline: lang === 'te' && b.taglineTe ? b.taglineTe : b.tagline,
     about: lang === 'te' && b.aboutTe ? b.aboutTe : b.about,
+    address: lang === 'te' && b.addressTe ? b.addressTe : b.address,
+    areas: lang === 'te' && b.areasTe.length ? b.areasTe : b.areas,
+    hours: lang === 'te' && b.hoursTe ? b.hoursTe : b.hours,
+    // "full home" and "Full Home" find the same word; a type the website doesn't know stays as typed.
+    type: (ty) => {
+      const key = ty.charAt(0).toUpperCase() + ty.slice(1).toLowerCase();
+      const word = t(key);
+      return word === key ? ty : word;
+    },
     money: (n) => esc(formatMoney(n, b.currency)),
     wa: (text) => (b.wa ? `https://wa.me/${b.wa}?text=${encodeURIComponent(text)}` : ''),
     item: (p, project) => ({ s: photo(p.s.name), l: photo(p.l.name), v: (p.v || [p.l]).map((x) => [photo(x.name), x.w]), w: p.l.w, h: p.l.h, c: p.caption || '', ch: p.chapterTitle ? t(p.chapterTitle) : '', alt: alt(p, project) }),
@@ -166,8 +191,8 @@ function layout(ctx, h, { page, title, description, path = '', share = '', body,
   const footContact = [
     b.tel ? `<a href="tel:${esc(b.tel)}">${icon('phone')}${esc(b.phone)}</a>` : '',
     b.email ? `<a href="mailto:${esc(b.email)}">${icon('mail')}${esc(b.email)}</a>` : '',
-    b.address ? `<span>${icon('pin')}${esc(b.address)}</span>` : '',
-    b.hours ? `<span>${icon('clock')}${esc(b.hours)}</span>` : '',
+    h.address ? `<span>${icon('pin')}${esc(h.address)}</span>` : '',
+    h.hours ? `<span>${icon('clock')}${esc(h.hours)}</span>` : '',
   ].filter(Boolean).join('');
   const alternates = page === '404' || !ctx.siteUrl ? '' : LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(`${ctx.siteUrl}/${l === 'en' ? '' : `${l}/`}${path}`)}">`).join('') + `<link rel="alternate" hreflang="x-default" href="${esc(`${ctx.siteUrl}/${path}`)}">`;
   const meta = [
@@ -284,7 +309,7 @@ function galleryPage(ctx, h) {
   const trust = trustItems(h, b);
   const types = collectTypes(ctx.projects);
   const filters = types.length >= 2 && ctx.projects.length >= 2
-    ? `<div class="filters" role="group" aria-label="${esc(t('Show projects by type'))}" data-filters hidden><button type="button" class="chip" data-type="all" aria-pressed="true">${esc(t('All'))}</button>${types.map((ty) => `<button type="button" class="chip" data-type="${esc(ty.toLowerCase())}" aria-pressed="false">${esc(ty)}</button>`).join('')}</div>`
+    ? `<div class="filters" role="group" aria-label="${esc(t('Show projects by type'))}" data-filters hidden><button type="button" class="chip" data-type="all" aria-pressed="true">${esc(t('All'))}</button>${types.map((ty) => `<button type="button" class="chip" data-type="${esc(ty.toLowerCase())}" aria-pressed="false">${esc(h.type(ty))}</button>`).join('')}</div>`
     : '';
   const quoteHref = h.wa(`Hi ${b.name}, I saw your work on your website. I'd like a quote for my home.`);
   const cta = [waButton(quoteHref, t('Get a quote on WhatsApp')), callButton(b, b.phone ? t('Call {phone}', { phone: b.phone }) : t('Call us'))].join('');
@@ -323,7 +348,7 @@ function galleryPage(ctx, h) {
   }
   const body = `<section class="hero${hero ? ' has-media' : ''}">${hero}
 <div class="wrap hero-in">
-${b.address ? `<p class="hero-k">${esc(t('Interiors across {city}', { city: b.address }))}</p>` : ''}
+${h.address ? `<p class="hero-k">${esc(t('Interiors across {city}', { city: h.address }))}</p>` : ''}
 <h1>${esc(b.name)}</h1>
 ${h.tagline ? `<p class="tagline">${esc(h.tagline)}</p>` : ''}
 ${trust.length ? `<ul class="trust">${trust.map((x) => `<li>${icon('check')}${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -332,7 +357,7 @@ ${cta ? `<div class="btn-row">${cta}</div>` : ''}
 </section>
 ${services}
 <section class="gal wrap" aria-labelledby="gal-title">
-<div class="gal-head"><h2 id="gal-title" class="sec-title">${esc(t('Our work'))}</h2>${ctx.projects.length ? `<p class="gal-count" data-count data-of="${esc(t('{n} projects', { n: '{n}' }))}">${esc(h.count(ctx.projects.length, '1 project', '{n} projects'))}</p>` : ''}</div>
+<div class="gal-head"><h2 id="gal-title" class="sec-title">${esc(t('Our work'))}</h2>${ctx.projects.length ? `<p class="gal-count" data-count data-one="${esc(t('1 project'))}" data-of="${esc(t('{n} projects', { n: '{n}' }))}">${esc(h.count(ctx.projects.length, '1 project', '{n} projects'))}</p>` : ''}</div>
 ${filters}
 <p class="none" data-none hidden>${esc(t('No projects of this type yet.'))}</p>
 ${ctx.projects.map((p, i) => projectBlock(h, p, i)).join('\n')}
@@ -342,8 +367,8 @@ ${process}
 ${faq}
 ${ending}`;
   const sentences = [
-    (h.tagline || `Woodwork, painting and repairs by ${b.name}`).replace(/[.!]+$/, ''),
-    b.areas.length && !h.tagline?.toLowerCase().includes(b.areas[0].toLowerCase().replace(/^all of /, '')) ? `Serving ${b.areas.join(', ')}` : '',
+    (h.tagline || t('Woodwork, painting and repairs by {name}', { name: b.name })).replace(/[.!]+$/, ''),
+    h.areas.length && !h.tagline?.toLowerCase().includes(h.areas[0].toLowerCase().replace(/^all of /, '')) ? t('Serving {areas}', { areas: h.areas.join(', ') }) : '',
     trust.length ? trust.join(', ') : '',
   ];
   const description = `${sentences.filter(Boolean).join('. ')}.`.slice(0, 300);
@@ -458,8 +483,12 @@ ${nextCard}
 <script type="application/json" id="photos-data">${scriptJson(p.allPhotos.map((photo) => h.item(photo, p)))}</script>`;
 
   // Shared links and Google show what the project is, where, and who did it.
-  const what = [p.about || p.types.join(', '), p.area && `in ${p.area}`].filter(Boolean).join(' ');
-  const description = `${what ? `${what}. ` : ''}${h.photos(total)}${p.chapters.some((c) => c.key === 'before' || c.key === 'before-after') ? ', before and after' : ''}. ${b.name}${b.address ? `, ${b.address}` : ''}.`.slice(0, 300);
+  const types = p.types.map(h.type).join(', ');
+  const what = p.about
+    ? [p.about.replace(/[.\s]+$/, ''), p.area].filter(Boolean).join('. ')
+    : types && p.area ? t('{what} in {area}', { what: types, area: p.area }) : types || p.area;
+  const beforeToo = p.chapters.some((c) => c.key === 'before' || c.key === 'before-after');
+  const description = `${what ? `${what}. ` : ''}${beforeToo ? t('{photos}, before and after', { photos: h.photos(total) }) : h.photos(total)}. ${b.name}${h.address ? `, ${h.address}` : ''}.`.slice(0, 300);
   return layout(ctx, h, { page: 'gallery', title: h.projectName(p), description, path: `project/${p.slug}/`, share: p.share, body });
 }
 
@@ -470,7 +499,7 @@ function pricingPage(ctx, h) {
   const anyPremium = services.some((s) => s.prem != null);
   const rateCell = (amount, unit) => `${h.money(amount)}<span class="unit"> / ${esc(unit)}</span>`;
   const rows = services.map((s) => {
-    if (s.note != null) return `<tr><th scope="row">${esc(s.name)}</th><td colspan="${anyPremium ? 2 : 1}">${esc(s.note)}</td></tr>`;
+    if (s.note != null) return `<tr><th scope="row">${esc(s.name)}</th><td colspan="${anyPremium ? 2 : 1}">${esc(t(s.note))}</td></tr>`;
     const premium = anyPremium ? `<td>${s.prem != null ? rateCell(s.prem, s.unit) : `<span class="muted">${esc(t('Not offered'))}</span>`}</td>` : '';
     return `<tr><th scope="row">${esc(s.name)}</th><td>${rateCell(s.std, s.unit)}</td>${premium}</tr>`;
   }).join('');
@@ -481,6 +510,15 @@ function pricingPage(ctx, h) {
 
   const estimable = services.filter((s) => s.note == null);
   const first = estimable[0];
+  const ask = (s) => {
+    const { units, counted } = unitWords(s.unit);
+    return {
+      units,
+      ask: t('How many {unit}?', { unit: t(units) }),
+      eg: t(counted ? 'For example 2' : 'For example 60'),
+      start: t(counted ? 'Enter how many to see an estimate' : 'Enter a size to see an estimate'),
+    };
+  };
   // The Standard/Premium choice only appears when the rate card has premium prices.
   const tiers = anyPremium
     ? `<fieldset class="field tiers"><legend>${esc(t('Finish'))}</legend>
@@ -493,14 +531,14 @@ function pricingPage(ctx, h) {
 <form class="est-form" id="estimator" data-wa-base="${esc(b.wa ? `https://wa.me/${b.wa}?text=` : '')}" data-name="${esc(b.name)}" novalidate>
 <div class="field"><label for="est-svc">${esc(t('What do you need?'))}</label><select id="est-svc">${estimable.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join('')}</select></div>
 ${tiers}
-<div class="field"><label for="est-qty" id="est-qty-label">${esc(t('How many {unit}?', { unit: first.unit }))}</label>
-<input id="est-qty" type="number" inputmode="decimal" min="0" step="any" placeholder="${esc(t('For example 60'))}" aria-describedby="est-help est-err">
+<div class="field"><label for="est-qty" id="est-qty-label">${esc(ask(first).ask)}</label>
+<input id="est-qty" type="number" inputmode="decimal" min="0" step="any" placeholder="${esc(ask(first).eg)}" aria-describedby="est-help est-err">
 <p class="hint" id="est-help">${esc(t('Not sure? A rough guess is fine. We measure on the site visit.'))}</p>
-<p class="err" id="est-err" hidden>${esc(t('Enter a number above 0.'))}</p></div>
-<div class="est-result" aria-live="polite"><p class="est-k">${esc(t('Approximate cost'))}</p><p class="est-out" id="est-out">${esc(t('Enter a size to see an estimate'))}</p><p class="note">${esc(t('Final price after a site visit.'))}</p></div>
+<p class="err" id="est-err" data-big="${esc(t('That number looks too big. Please check it.'))}" hidden>${esc(t('Enter a number above 0.'))}</p></div>
+<div class="est-result" aria-live="polite"><p class="est-k">${esc(t('Approximate cost'))}</p><p class="est-out" id="est-out">${esc(ask(first).start)}</p><p class="note">${esc(t('Final price after a site visit.'))}</p></div>
 ${b.wa ? `<a class="btn wa" id="est-wa" href="${esc(h.wa(`Hi ${b.name}, I'd like an estimate for my home.`))}">${icon('wa')}<span>${esc(t('Send this on WhatsApp'))}</span></a>` : callButton(b, t('Call us with this estimate'))}
 </form>
-<script type="application/json" id="rates-data">${scriptJson({ symbol: b.currency, services: estimable.map((s) => ({ name: s.name, std: s.std, prem: s.prem, unit: s.unit })) })}</script>
+<script type="application/json" id="rates-data">${scriptJson({ symbol: b.currency, services: estimable.map((s) => ({ name: s.name, std: s.std, prem: s.prem, unit: s.unit, ...ask(s) })) })}</script>
 </section>`
     : '';
 
@@ -513,9 +551,11 @@ ${past.map((p) => `<tr><th scope="row"><a href="${esc(h.u(`project/${p.slug}/`))
 </tbody></table></div></section>`
     : '';
 
-  const body = `<section class="page-head wrap"><h1>${esc(t('Pricing'))}</h1><p>${esc(t('Clear rates, an estimate in seconds, and what our past projects really cost.'))}</p></section>
+  // The page only promises what is on it.
+  const intro = past.length ? 'Clear rates, an estimate in seconds, and what our past projects really cost.' : 'Clear rates and an estimate in seconds.';
+  const body = `<section class="page-head wrap"><h1>${esc(t('Pricing'))}</h1><p>${esc(t(intro))}</p></section>
 <div class="wrap pricing">${rateTable}${estimator}${pastTable}</div>`;
-  return layout(ctx, h, { page: 'pricing', title: t('Pricing'), description: `Rates and a quick cost estimate for woodwork, false ceilings and painting from ${b.name}${b.address ? `, ${b.address}` : ''}.`, path: 'pricing/', share: ctx.projects[0]?.share, body });
+  return layout(ctx, h, { page: 'pricing', title: t('Pricing'), description: `${t('Rates and a quick cost estimate for woodwork, false ceilings and painting from {name}', { name: `${b.name}${h.address ? `, ${h.address}` : ''}` })}.`, path: 'pricing/', share: ctx.projects[0]?.share, body });
 }
 
 function showcaseGrid(h, photos, cls) {
@@ -527,7 +567,7 @@ function materialsPage(ctx, h) {
   const body = `<section class="page-head wrap"><h1>${esc(t('Materials we use'))}</h1><p>${esc(t('The boards, finishes and fittings that go into our work. Ask us about grades and options.'))}</p></section>
 <section class="wrap">${showcaseGrid(h, ctx.materials, 'mgrid')}</section>
 <script type="application/json" id="photos-data">${scriptJson(ctx.materials.map((photo) => h.item(photo)))}</script>`;
-  return layout(ctx, h, { page: 'materials', title: t('Materials we use'), description: `The materials ${ctx.business.name} uses: boards, finishes and fittings.`, path: 'materials/', share: ctx.projects[0]?.share, body });
+  return layout(ctx, h, { page: 'materials', title: t('Materials we use'), description: t('The materials {name} uses: boards, finishes and fittings.', { name: ctx.business.name }), path: 'materials/', share: ctx.projects[0]?.share, body });
 }
 
 function contactPage(ctx, h) {
@@ -539,9 +579,9 @@ function contactPage(ctx, h) {
     b.email ? `<a class="btn big" href="mailto:${esc(b.email)}">${icon('mail')}<span>${esc(b.email)}</span></a>` : '',
   ].join('');
   const facts = [
-    b.hours && `<div><dt>${icon('clock')}${esc(t('Working hours'))}</dt><dd>${esc(b.hours)}</dd></div>`,
-    b.areas.length && `<div><dt>${icon('map')}${esc(t('Areas we serve'))}</dt><dd>${esc(b.areas.join(', '))}</dd></div>`,
-    (b.address || b.map) && `<div><dt>${icon('pin')}${esc(t('Find us'))}</dt><dd>${b.address ? esc(b.address) : ''}${b.map ? `${b.address ? '<br>' : ''}<a href="${esc(b.map)}" target="_blank" rel="noopener">${esc(t('Open in Google Maps'))}</a>` : ''}</dd></div>`,
+    h.hours && `<div><dt>${icon('clock')}${esc(t('Working hours'))}</dt><dd>${esc(h.hours)}</dd></div>`,
+    h.areas.length && `<div><dt>${icon('map')}${esc(t('Areas we serve'))}</dt><dd>${esc(h.areas.join(', '))}</dd></div>`,
+    (h.address || b.map) && `<div><dt>${icon('pin')}${esc(t('Find us'))}</dt><dd>${h.address ? esc(h.address) : ''}${b.map ? `${h.address ? '<br>' : ''}<a href="${esc(b.map)}" target="_blank" rel="noopener">${esc(t('Open in Google Maps'))}</a>` : ''}</dd></div>`,
   ].filter(Boolean).join('');
   const social = [
     b.instagram && `<a class="btn" href="${esc(b.instagram)}" target="_blank" rel="noopener">${icon('instagram')}<span>Instagram</span></a>`,
@@ -557,7 +597,7 @@ ${ctx.team.length ? `<section aria-labelledby="team-h"><h2 id="team-h" class="se
 ${social ? `<div class="btn-row social">${social}</div>` : ''}
 </div>
 ${ctx.team.length ? `<script type="application/json" id="photos-data">${scriptJson(ctx.team.map((photo) => h.item(photo)))}</script>` : ''}`;
-  return layout(ctx, h, { page: 'contact', title: t('Contact us'), description: `Call or WhatsApp ${b.name}${b.areas.length ? `, serving ${b.areas.join(', ')}` : ''}${b.hours ? `. ${b.hours}` : ''}.`, path: 'contact/', share: ctx.projects[0]?.share, body });
+  return layout(ctx, h, { page: 'contact', title: t('Contact us'), description: `${[t('Call or WhatsApp {name}', { name: b.name }), h.areas.length && t('Serving {areas}', { areas: h.areas.join(', ') }), h.hours].filter(Boolean).join('. ')}.`, path: 'contact/', share: ctx.projects[0]?.share, body });
 }
 
 function notFoundPage(ctx, h) {

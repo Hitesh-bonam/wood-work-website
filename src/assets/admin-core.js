@@ -44,11 +44,14 @@
   const CAPS = new Map(['tv', 'led', 'bwp', 'bwr', 'mr', 'mdf', 'hdf', 'pvc', 'wpc', 'pu', 'ac', 'diy', 'pop', 'cnc']
     .map((w) => [w, w.toUpperCase()]).concat([['upvc', 'uPVC']]));
 
+  const QUANTITY_WORDS = /^(mm|cm|m|ft|feet|foot|inch|in|sq|sqft|sft|bhk|seater|door|layer|coat|piece|pc|pcs|nos|no|x)$/i;
+
   /** "01-master-wardrobe.jpg" → "Master wardrobe". Camera names → "". */
   function captionFromFilename(fileName) {
     const { base } = splitName(fileName);
     if (isCameraName(base)) return '';
     let s = base.replace(/^\s*\d+\s*[-_.)]\s*/, '').replace(/^0\d*\s+/, '');
+    if (s === base) s = s.replace(/^\d{1,3}\s+(?=([\p{L}]+))/u, (all, word) => (/s$/i.test(word) || QUANTITY_WORDS.test(word) ? all : ''));
     s = s.includes(' ') ? s.replace(/_+/g, ' ') : s.replace(/[-_]+/g, ' ');
     s = s.replace(/\s+/g, ' ').trim();
     if (!s || !/\p{L}/u.test(s)) return '';
@@ -87,13 +90,14 @@
   function parsePriceLine(text) {
     let item;
     let amountText;
-    const withSeparator = text.match(/^(.*\S)\s*[=:]\s*([^=:]+)$/);
+    const withSeparator = text.match(/^(.*\S)\s*(?::[-–—]|[=:])\s*([^=:]+)$/);
     if (withSeparator) {
       [, item, amountText] = withSeparator;
     } else {
       const trailing = text.match(/^(.*\S)\s+((?:₹|rs\.?)?\s*\d[\d,.]*\s*(?:k|l|lakhs?|lacs?|cr|crores?|thousands?)?(?:\/-)?)$/i);
       if (!trailing) return null;
       [, item, amountText] = trailing;
+      item = item.replace(/\s+[-–—]+$/, ''); // "Painting - 45000"
     }
     item = item.replace(/^(?:[-*•]\s+|\d+[.)]\s+)/, '').trim();
     const amount = parseAmount(amountText);
@@ -128,16 +132,18 @@
         if (inside.length === 2) p.filesIn.get(inside[0]).push(inside[1]);
       }
     }
-    const used = new Set();
-    const projects = [...byFolder.keys()].sort(naturalCompare).map((folder) => {
+    // When two folders ask for the same number, the one spelled exactly "project-N" keeps it.
+    const folders = [...byFolder.keys()].sort(naturalCompare);
+    const numberOf = (folder) => Number((folder.match(PROJECT_NUMBER) || [])[1] || 0);
+    const exact = (folder) => /^project-\d+$/i.test(folder);
+    const owner = new Map();
+    for (const folder of folders) {
+      const wanted = numberOf(folder);
+      if (wanted && (!owner.has(wanted) || (exact(folder) && !exact(owner.get(wanted))))) owner.set(wanted, folder);
+    }
+    const projects = folders.map((folder) => {
       const p = byFolder.get(folder);
-      const match = folder.match(PROJECT_NUMBER);
-      const wanted = match ? Number(match[1]) : 0;
-      let num = null;
-      if (wanted > 0 && !used.has(wanted)) {
-        used.add(wanted);
-        num = wanted;
-      }
+      const num = owner.get(numberOf(folder)) === folder ? numberOf(folder) : null;
       const info = p.rootFiles.filter((f) => INFO_FILE.test(f.name)).sort((a, b) => naturalCompare(a.name, b.name))[0];
       return {
         folder,
@@ -154,7 +160,7 @@
       if (a.num || b.num) return a.num ? -1 : 1;
       return naturalCompare(a.folder, b.folder);
     });
-    return { projects, next: Math.max(0, ...used) + 1 };
+    return { projects, next: Math.max(0, ...owner.keys()) + 1 };
   }
 
   function projectLabel(project, config) {
@@ -298,7 +304,7 @@
     title: 'Title', area: 'Area', size: 'Size', days: 'Days', finished: 'Finished', type: 'Type', about: 'About',
     review: 'Review', reviewBy: 'Review by', video: 'Video', cover: 'Cover', priceNote: 'Note',
   };
-  const KV = /^([^:=]*[^:=\s])\s*[:=]\s*(.*)$/;
+  const KV = /^([^:=]*[^:=\s])\s*(?::[-–—]|[:=])\s*(.*)$/;
 
   /** Reads info.txt line by line, the way parseKeyValueText in src/util.mjs does, keeping every line. */
   function scanInfo(text, config) {
@@ -930,11 +936,14 @@
     return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
   }
 
-  /** Reads a text file written by any editor (UTF-8, with or without BOM, or Notepad's UTF-16). */
+  /** Reads a text file written by any editor (UTF-8, with or without BOM, or Notepad's UTF-16 and ANSI). */
   function decodeText(bytes) {
     if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
     if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
-    const text = new TextDecoder('utf-8').decode(bytes);
+    let text = new TextDecoder('utf-8').decode(bytes);
+    // Old Notepad's "ANSI": letters like é can't be read as UTF-8. A file with other proper letters in it
+    // (Telugu, ₹) is UTF-8 with one damaged spot, and stays as it is.
+    if (text.includes('\ufffd') && !/[^\x00-\x7f\ufffd]/.test(text)) text = new TextDecoder('windows-1252').decode(bytes);
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   }
 

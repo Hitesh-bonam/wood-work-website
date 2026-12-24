@@ -64,7 +64,7 @@ export function naturalCompare(a, b) {
   return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
 }
 
-/** Reads a text file written by any editor (UTF-8, UTF-8 with BOM, or Notepad's UTF-16). */
+/** Reads a text file written by any editor (UTF-8, UTF-8 with BOM, or Notepad's UTF-16 and ANSI). */
 export async function readText(file) {
   const buf = await fs.readFile(file);
   if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le');
@@ -72,7 +72,10 @@ export async function readText(file) {
     const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)));
     return body.swap16().toString('utf16le');
   }
-  const text = buf.toString('utf8');
+  let text = new TextDecoder('utf-8').decode(buf);
+  // Old Notepad's "ANSI": letters like é can't be read as UTF-8. A file with other proper letters in it
+  // (Telugu, ₹) is UTF-8 with one damaged spot, and stays as it is.
+  if (text.includes('\ufffd') && !/[^\x00-\x7f\ufffd]/.test(text)) text = new TextDecoder('windows-1252').decode(buf);
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
@@ -116,7 +119,7 @@ export function normKey(key) {
 /**
  * Reads the simple "Name: value" text files (info.txt, business.txt, rates.txt).
  * - Lines starting with # are notes and are skipped.
- * - "Name: value" and "Name = value" both work.
+ * - "Name: value", "Name = value" and "Name:- value" all work.
  * - A line like "Price:" with nothing after it starts a list; the following lines belong to it
  *   until a known field name appears again.
  */
@@ -132,7 +135,7 @@ export function parseKeyValueText(text, { sectionKeys = [], knownKeys = [] } = {
   lines.forEach((raw, index) => {
     const line = raw.trim();
     if (!line || line.startsWith('#') || line.startsWith('//')) return;
-    const match = line.match(/^([^:=]*[^:=\s])\s*[:=]\s*(.*)$/);
+    const match = line.match(/^([^:=]*[^:=\s])\s*(?::[-–—]|[:=])\s*(.*)$/);
     const key = match ? normKey(match[1]) : '';
     if (match && sectionKeys.includes(key) && !match[2].trim()) {
       section = key;
@@ -184,13 +187,14 @@ export function parseAmount(input) {
 export function parsePriceLine(text) {
   let item;
   let amountText;
-  const withSeparator = text.match(/^(.*\S)\s*[=:]\s*([^=:]+)$/);
+  const withSeparator = text.match(/^(.*\S)\s*(?::[-–—]|[=:])\s*([^=:]+)$/);
   if (withSeparator) {
     [, item, amountText] = withSeparator;
   } else {
     const trailing = text.match(/^(.*\S)\s+((?:₹|rs\.?)?\s*\d[\d,.]*\s*(?:k|l|lakhs?|lacs?|cr|crores?|thousands?)?(?:\/-)?)$/i);
     if (!trailing) return null;
     [, item, amountText] = trailing;
+    item = item.replace(/\s+[-–—]+$/, ''); // "Painting - 45000"
   }
   item = item.replace(/^(?:[-*•]\s+|\d+[.)]\s+)/, '').trim();
   const amount = parseAmount(amountText);

@@ -37,7 +37,7 @@ async function setup() {
   run(computer, 'remote', 'add', 'origin', github);
   run(computer, 'push', '--quiet', '-u', 'origin', 'main');
   const phone = path.join(base, 'phone');
-  run(base, 'clone', '--quiet', github, phone);
+  run(base, '-c', 'core.autocrlf=false', 'clone', '--quiet', github, phone);
   identity(phone);
   return { base, github, computer, phone };
 }
@@ -163,5 +163,48 @@ test('no GitHub connection, or no internet, never stops the preview', async () =
   const messages = [];
   assert.equal(publish(computer, (m) => messages.push(m)), false);
   assert.match(messages[0], /not connected to GitHub/);
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('publishing from a side branch says so instead of "Done", and works again on main', async () => {
+  const { base, github, computer } = await setup();
+  run(computer, 'switch', '--quiet', '-c', 'trying-things');
+  await writeText(computer, 'images/project-2/after/a.jpg', 'new home');
+  const messages = [];
+  assert.equal(publish(computer, (m) => messages.push(m)), false);
+  assert.ok(messages.some((m) => m.includes('"trying-things"') && m.includes('main')), messages.join('\n'));
+  assert.ok(!messages.some((m) => m.startsWith('Done')));
+  assert.equal(run(base, `--git-dir=${github}`, 'branch', '--list'), '* main');
+  run(computer, 'switch', '--quiet', 'main');
+  assert.equal(publish(computer, () => {}), true);
+  assert.ok(online(base, github).includes('images/project-2/after/a.jpg'));
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('deleted sample projects leave the website, and a real project can take the number 1', async () => {
+  const { base, github, computer, phone } = await setup();
+  await writeText(computer, 'images/project-2/after/drawing.jpg', 'sample');
+  assert.equal(publish(computer, () => {}), true);
+  await fs.rm(path.join(computer, 'images', 'project-1'), { recursive: true });
+  await fs.rm(path.join(computer, 'images', 'project-2'), { recursive: true });
+  await writeText(computer, 'images/project-1/after/kitchen.jpg', 'real home');
+  run(phone, 'pull', '--quiet');
+  await phoneUploads(phone, 'images/project-3/after/1.jpg', 'from the phone meanwhile');
+  const messages = [];
+  assert.equal(publish(computer, (m) => messages.push(m)), true, messages.join('\n'));
+  assert.deepEqual(online(base, github).filter((f) => f.startsWith('images/')), ['images/project-1/after/kitchen.jpg', 'images/project-3/after/1.jpg']);
+  assert.equal(pullLatest(phone).status, 'updated');
+  assert.ok(!existsSync(path.join(phone, 'images', 'project-2')));
+  await fs.rm(base, { recursive: true, force: true });
+});
+
+test('a project deleted here but changed on the phone comes back with a note, never silently', async () => {
+  const { base, github, computer, phone } = await setup();
+  await phoneUploads(phone, 'images/project-1/info.txt', 'Title: Changed on the phone\n');
+  await fs.rm(path.join(computer, 'images', 'project-1'), { recursive: true });
+  const messages = [];
+  assert.equal(publish(computer, (m) => messages.push(m)), true, messages.join('\n'));
+  assert.equal(onlineText(base, github, 'images/project-1/info.txt'), 'Title: Changed on the phone');
+  assert.ok(messages.some((m) => m.includes('was deleted here but changed from your phone')), messages.join('\n'));
   await fs.rm(base, { recursive: true, force: true });
 });

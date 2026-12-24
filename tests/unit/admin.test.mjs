@@ -51,19 +51,19 @@ const FIXTURE_INFO = 'Title: Kitchen & "Dining" <Room>\nArea: North\nDays: 10\nF
 test('captions, camera names and prices are read exactly like the website reads them', () => {
   const names = ['01-master-wardrobe-sliding-doors.jpg', 'IMG_2041.jpg', 'WhatsApp Image 2026-10-12 at 14.32.12.jpeg', '03-tv-unit.png', 'kitchen.jpg',
     '1-Pooja room, teak finish.jpg', '12-3bhk hall.jpg', '07 Kitchen - after polish.jpg', '1000012345.jpg', 'image.jpg', 'photo 1.jpg', '0 defects.jpg',
-    '2-Kitchen 10x12.jpg', '10-Flat 2026 kitchen.jpg', 'a_b c.jpg', '1-పూజ గది.jpg', 'cover.JPG', '.jpg', 'p1.jpg', '5.jpg', '20261012_101010.jpg'];
+    '2-Kitchen 10x12.jpg', '1 kitchen.jpg', '2 wardrobes.jpg', '2 mm edge banding.jpg', '3 BHK hall.jpg', '10-Flat 2026 kitchen.jpg', 'a_b c.jpg', '1-పూజ గది.jpg', 'cover.JPG', '.jpg', 'p1.jpg', '5.jpg', '20261012_101010.jpg'];
   for (const name of names) {
     assert.equal(core.captionFromFilename(name), captionFromFilename(name), name);
     assert.equal(core.isCameraName(name.replace(/\.[^.]*$/, '')), isCameraName(name.replace(/\.[^.]*$/, '')), name);
   }
   const amounts = ['1,92,000', '₹ 1,92,000', 'Rs. 8,000/-', 'INR 5000', '1.92 lakh', '1.5L', '65k', '2 crore', 'abc', '', '12 apples', '30k', 'constructor', '4.5 lakh'];
   for (const a of amounts) assert.equal(core.parseAmount(a), parseAmount(a), a);
-  const lines = ['Wardrobes (3) = 1,92,000', 'Hardware: 15000', '- Door polish = 8000', '1. Door polish = 8000', 'Time: 10 = 500', 'Painting 2 coats 39000', '3 wardrobes = 90k', 'this line is wrong', '= 500', 'Wardrobe = lots', 'Total = 10'];
+  const lines = ['Wardrobes (3) = 1,92,000', 'Hardware: 15000', '- Door polish = 8000', '1. Door polish = 8000', 'Time: 10 = 500', 'Painting 2 coats 39000', '3 wardrobes = 90k', 'this line is wrong', '= 500', 'Wardrobe = lots', 'Total = 10', 'Painting - 45000', 'Kitchen:- 45,000'];
   for (const line of lines) assert.deepEqual(core.parsePriceLine(line), parsePriceLine(line), line);
 });
 
 test('projects are numbered from the files on GitHub exactly like the website numbers them', async () => {
-  const folders = ['project-1', 'project-2', 'Project 10', 'p7', 'proj-003', 'new villa', '12 kitchen', 'project-1 copy', 'Templates', '_template', '.hidden', '~old'];
+  const folders = ['project-1', 'project-2', 'Project 10', 'project 2 old', '7 villa', 'project-7', 'p7', 'proj-003', 'new villa', '12 kitchen', 'project-1 copy', 'Templates', '_template', '.hidden', '~old'];
   const files = Object.fromEntries(folders.map((f) => [`images/${f}/woodwork/01-a.jpg`, 'x']));
   const { projects } = await websiteProjects(files);
   const state = core.listProjects(entries([...Object.keys(files), 'images/README.txt', 'site/business.txt', 'README.md']), config);
@@ -740,4 +740,22 @@ test('the repository is read from this folder\'s GitHub connection', async () =>
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('"Name:- value" and files saved by old Notepad read the same on the phone as on the website', async () => {
+  const text = 'Title:- 3BHK interior\nArea :- Kondapur\nPrice:-\nKitchen:- 45000\nPainting - 5000\n';
+  const site = await shown(text);
+  assert.equal(site.title, '3BHK interior');
+  assert.equal(site.area, 'Kondapur');
+  assert.deepEqual(site.price.items, [{ item: 'Kitchen', amount: 45000 }, { item: 'Painting', amount: 5000 }]);
+  assert.equal(core.readInfo(text, config).title, site.title);
+  assert.equal(core.readInfo(text, config).area, site.area);
+  assert.equal((await shown(core.updateInfo(text, { title: 'New title' }, config))).title, 'New title');
+  const ansi = Buffer.from('Title: Caf\u00e9 counter\n', 'latin1');
+  assert.equal((await shown(ansi)).title, 'Caf\u00e9 counter');
+  assert.equal(core.decodeText(new Uint8Array(ansi)), 'Title: Caf\u00e9 counter\n');
+  // One damaged byte in a Telugu file never spoils the rest of it.
+  const damaged = Buffer.concat([Buffer.from('Title: \u0C2A\u0C42\u0C1C\nArea: A'), Buffer.from([0xe9]), Buffer.from('\n')]);
+  assert.equal((await shown(damaged)).title, '\u0C2A\u0C42\u0C1C');
+  assert.match(core.decodeText(new Uint8Array(damaged)), /\u0C2A\u0C42\u0C1C/);
 });

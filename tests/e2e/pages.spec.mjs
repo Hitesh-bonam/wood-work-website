@@ -23,6 +23,8 @@ test('the estimator gives a price range and fills in the WhatsApp message', asyn
   await size.fill('0');
   await expect(form.getByText('Enter a number above 0.')).toBeVisible();
   await expect(size).toHaveAttribute('aria-invalid', 'true');
+  await size.fill('99999999');
+  await expect(form.getByText('That number looks too big. Please check it.')).toBeVisible();
   await size.fill('');
   await expect(form.getByText('Enter a number above 0.')).toBeHidden();
   await expect(out).toHaveText('Enter a size to see an estimate');

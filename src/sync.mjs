@@ -54,6 +54,18 @@ function notConnected(cwd) {
   return '';
 }
 
+/**
+ * The website is made from one branch on GitHub ("main"). When this folder is on another one (someone was
+ * trying out changes), sending it would never reach the website, so the owner is told instead.
+ */
+function otherBranch(cwd) {
+  const current = git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']).out;
+  const known = (ref) => git(cwd, ['rev-parse', '--verify', '--quiet', ref]).ok;
+  const live = git(cwd, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']).out.replace(/^origin\//, '') || (known('refs/remotes/origin/main') ? 'main' : '');
+  if (!live || current === live) return '';
+  return `This folder is on "${current}", but the website is made from "${live}". Open GitHub Desktop, choose ${live} under "Current branch" (choose "Bring my changes" if it asks), then try again.`;
+}
+
 /** Files changed on this computer since the last save (tracked or new), inside images/ and site/. */
 function localChanges(cwd) {
   const out = git(cwd, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--', ...OWNER_FOLDERS]).raw;
@@ -88,7 +100,7 @@ function freeName(cwd, file, suffix) {
 /**
  * Brings down what was added on GitHub (for example from the phone), before anything here is saved.
  * Returns { status, message, files, notes } where status is one of:
- * no-remote, offline, nothing-online, up-to-date, updated, blocked.
+ * no-remote, offline, other-branch, nothing-online, up-to-date, updated, blocked.
  */
 export function pullLatest(cwd) {
   const problem = notConnected(cwd);
@@ -103,6 +115,8 @@ export function pullLatest(cwd) {
       notes: [],
     };
   }
+  const elsewhere = otherBranch(cwd);
+  if (elsewhere) return { status: 'other-branch', message: elsewhere, files: [], notes: [] };
   const branch = git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']).out || 'main';
   const remote = `origin/${branch}`;
   if (!git(cwd, ['rev-parse', '--verify', '--quiet', remote]).ok) return { status: 'nothing-online', message: 'Nothing is on GitHub yet.', files: [], notes: [] };
@@ -152,6 +166,8 @@ export function pullLatest(cwd) {
     } else if (here) {
       textClashes.push({ file, mine: fs.readFileSync(full) });
       fs.rmSync(full);
+    } else if (existsAt(cwd, remote, file)) {
+      notes.push(`"${file}" was deleted here but changed from your phone, so it is back. Delete it again if you don't need it.`);
     }
     if (existsAt(cwd, 'HEAD', file)) git(cwd, ['checkout', '--quiet', 'HEAD', '--', file]);
   }
@@ -226,7 +242,8 @@ export function publish(cwd, log = console.log) {
   log('Bringing in anything added from your phone...');
   const pulled = pullLatest(cwd);
   for (const note of pulled.notes) log(`  ! ${note}`);
-  if (pulled.status === 'offline' || pulled.status === 'blocked') {
+  if (['offline', 'blocked', 'other-branch'].includes(pulled.status)) {
+    if (pulled.status === 'other-branch') log('Nothing was published.');
     log(pulled.message);
     return false;
   }
